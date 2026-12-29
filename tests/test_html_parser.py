@@ -45,3 +45,24 @@ def test_parse_arxiv_html_reads_the_declared_base_href() -> None:
 def test_parse_arxiv_html_reports_no_base_href_when_absent() -> None:
     html = '<html><head></head><body><article class="ltx_document"></article></body></html>'
     assert parse_arxiv_html(html).base_href is None
+
+
+def test_formulas_in_headings_and_abstract_come_out_as_tex() -> None:
+    math = (
+        '<math alttext="L_{T}"><semantics><msub><mi>L</mi><mi>T</mi></msub>'
+        '<annotation encoding="application/x-tex">L_{T}</annotation></semantics></math>'
+    )
+    html = f"""
+    <article class="ltx_document">
+      <div class="ltx_abstract"><p>We study {math}.</p></div>
+      <section class="ltx_section" id="S3">
+        <h2 class="ltx_title ltx_title_section">3 Forward process and {math}</h2>
+        <div class="ltx_para"><p>Body.</p></div>
+      </section>
+    </article>
+    """
+
+    parsed = parse_arxiv_html(html)
+
+    assert parsed.sections[0].title == "3 Forward process and $L_{T}$"
+    assert parsed.abstract == "We study $L_{T}$ ."

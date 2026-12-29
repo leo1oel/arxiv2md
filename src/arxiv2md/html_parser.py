@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 import re
 from dataclasses import dataclass
 from typing import Iterable
 
+from arxiv2md.markdown import convert_all_mathml_to_latex
 from arxiv2md.schemas import SectionNode
 
 
@@ -187,7 +189,18 @@ def _extract_abstract(soup: BeautifulSoup) -> str | None:
     abstract = soup.find(class_=re.compile(r"ltx_abstract"))
     if not abstract:
         return None
-    return abstract.get_text(" ", strip=True)
+    return _text_with_tex(abstract)
+
+
+def _text_with_tex(tag: Tag) -> str:
+    """Text of ``tag`` with each formula as ``$tex$``.
+
+    Raw MathML flattens to its glyphs followed by the TeX annotation. The copy
+    keeps ``tag``'s math elements for the section HTML serialized later.
+    """
+    clone = copy.copy(tag)
+    convert_all_mathml_to_latex(clone)
+    return clone.get_text(" ", strip=True)
 
 
 def _extract_sections(root: Tag) -> list[SectionNode]:
@@ -197,7 +210,8 @@ def _extract_sections(root: Tag) -> list[SectionNode]:
 
     for heading in headings:
         level = int(heading.name[1])
-        title = heading.get_text(" ", strip=True)
+        # A title is one line, in both the heading and the Contents list.
+        title = " ".join(_text_with_tex(heading).split())
         anchor = heading.get("id") or heading.parent.get("id")
         html = _collect_section_html(heading)
 
